@@ -1,0 +1,241 @@
+models:
+  - name: stg_building_transaction
+    description: >
+      Staging model for building transaction data from RCN.
+      Contains raw fields (mostly in Polish) enriched with basic derived fields
+      and data quality flags. No filtering is applied at this stage.
+
+    columns:
+
+      # =========================
+      # 🔹 RAW KEY FIELDS
+      # =========================
+
+      - name: gid
+        description: "Unique identifier of the record."
+
+      - name: dok_data
+        description: "Transaction date."
+
+      - name: tran_cena_brutto
+        description: "Transaction gross price."
+
+      - name: nier_rodzaj
+        description: "Type of property (e.g. building, land, unit)."
+
+      - name: tran_rodzaj_trans
+        description: "Type of transaction (e.g. market, auction, etc.)."
+
+      - name: bud_id_budynku
+        description: "Raw building identifier from source system."
+
+      # =========================
+      # 🔹 DERIVED
+      # =========================
+
+      - name: bud_id_prefix
+        description: >
+          First 6 digits of building identifier if valid (numeric).
+          Used as a simplified building key for analysis.
+
+      # =========================
+      # 🔴 DATA QUALITY FLAGS - PRICE
+      # =========================
+
+      - name: flag_price_null
+        description: "1 if transaction price is NULL."
+
+      - name: flag_price_non_positive
+        description: "1 if transaction price is less than or equal to 0."
+
+      - name: flag_price_extreme
+        description: "1 if transaction price exceeds 10 million (hard sanity threshold)."
+
+      # =========================
+      # 🔴 DATA QUALITY FLAGS - DATE
+      # =========================
+
+      - name: flag_future_date
+        description: "1 if transaction date is in the future."
+
+      - name: flag_old_date
+        description: "1 if transaction date is before 2000-01-01."
+
+      # =========================
+      # 🔴 DATA QUALITY FLAGS - BUILDING
+      # =========================
+
+      - name: flag_building_id_null
+        description: "1 if building ID is NULL."
+
+      - name: flag_building_id_empty
+        description: "1 if building ID is an empty string."
+
+      - name: flag_bad_building_id
+        description: >
+          1 if building ID is missing or does not contain a valid 6-digit prefix.
+
+  # - name: stg_parcels
+  #   columns:
+  #     - name: parcel_id
+  #       tests: [not_null]
+
+  # - name: stg_buildings
+  #   columns:
+  #     - name: building_id
+  #       tests: [not_null]
+
+  # - name: stg_flats
+  #   columns:
+  #     - name: flat_id
+  #       tests: [not_null]
+
+  - name: stg_flats_transaction
+    description: >
+      Staging model for flat (lokal) transaction data from RCN.
+      Contains raw source fields enriched with geometry conversions, 
+      a derived location prefix, and data quality flags.
+      No filtering is applied at this stage — all records pass through.
+
+    columns:
+
+      # =========================
+      # 🔹 RAW KEY FIELDS
+      # =========================
+
+      - name: gid
+        description: "Unique identifier of the record."
+
+      - name: dok_data
+        description: "Transaction date as recorded by the notary."
+
+      - name: tran_cena_brutto
+        description: "Transaction gross price in PLN."
+
+      - name: tran_rodzaj_trans
+        description: "Type of transaction (e.g. market sale, auction, public tender)."
+
+      - name: tran_rodzaj_rynku
+        description: "Market type: primary (deweloper) or secondary (wtórny)."
+
+      - name: lok_id_lokalu
+        description: "Raw flat identifier from source system (EGIB)."
+
+      - name: lok_pow_uzyt
+        description: "Usable area of the flat in m² as reported by notary. Not validated at source."
+
+      - name: lok_adres
+        description: "Raw address string in source format (MSC:...;UL:...;NR_PORZ:...)."
+
+      # =========================
+      # 🔹 DERIVED - GEOMETRY
+      # =========================
+
+      - name: geometry_wkt
+        description: "Geometry cast to WKT string. Safe for Superset and non-spatial engines."
+
+      - name: latitude
+        description: >
+          Latitude in WGS84 (EPSG:4326) derived from source geometry (EPSG:2180).
+          Null if source geometry is missing.
+
+      - name: longitude
+        description: >
+          Longitude in WGS84 (EPSG:4326) derived from source geometry (EPSG:2180).
+          Null if source geometry is missing.
+
+      - name: geometry_geojson
+        description: >
+          Point geometry as GeoJSON string. Built from latitude and longitude.
+          Null if either coordinate is missing.
+
+      # =========================
+      # 🔹 DERIVED - IDENTIFIER
+      # =========================
+
+      - name: lok_id_prefix
+        description: >
+          First 6 digits of lok_id_lokalu if valid (numeric only).
+          Used as join key to dim_gminy for administrative geography.
+          Null if identifier is missing or does not start with 6 digits.
+
+      # =========================
+      # 🔴 FLAGS: PRICE - BASIC
+      # =========================
+
+      - name: flag_price_null
+        description: "1 if tran_cena_brutto is NULL."
+
+      - name: flag_price_non_positive
+        description: "1 if tran_cena_brutto is zero or negative."
+
+      - name: flag_price_extreme
+        description: "1 if tran_cena_brutto exceeds 10 000 000 PLN (hard sanity threshold)."
+
+      # =========================
+      # 🔴 FLAGS: PRICE - DOMAIN
+      # =========================
+
+      - name: flag_price_per_m2_too_low
+        description: >
+          1 if price per m² is below 500 PLN/m².
+          Below this threshold no real property market exists in Poland.
+          Null when lok_pow_uzyt is zero (division not possible).
+
+      - name: flag_price_per_m2_too_high
+        description: >
+          1 if price per m² exceeds 100 000 PLN/m².
+          Above this threshold the record is more likely a data entry error
+          than a real transaction, even for premium locations.
+          Null when lok_pow_uzyt is zero (division not possible).
+
+      # =========================
+      # 🔴 FLAGS: AREA
+      # =========================
+
+      - name: flag_area_zero
+        description: >
+          1 if lok_pow_uzyt is zero or negative.
+          Makes price_per_m2 impossible to compute — treat as missing area.
+
+      - name: flag_area_too_small
+        description: >
+          1 if lok_pow_uzyt is below 5 m².
+          Flats below 5 m² cannot legally exist as standalone units in Poland.
+
+      - name: flag_area_too_large
+        description: >
+          1 if lok_pow_uzyt exceeds 1000 m².
+          Above this threshold the record is likely a data error
+          (e.g. building-level area entered instead of flat-level).
+
+      # =========================
+      # 🔴 FLAGS: DATE
+      # =========================
+
+      - name: flag_future_date
+        description: "1 if dok_data is in the future relative to current date."
+
+      - name: flag_old_date
+        description: >
+          1 if dok_data is before 2000-01-01.
+          Threshold chosen as a conservative sanity check — 
+          verify against actual RCN data collection start date.
+
+
+
+      # =========================
+      # 🔴 FLAGS: FLAT IDENTIFIER
+      # =========================
+
+      - name: flag_lok_id_lokalu_null
+        description: "1 if lok_id_lokalu is NULL."
+
+      - name: flag_lok_id_lokalu_empty
+        description: "1 if lok_id_lokalu is an empty string after trimming."
+
+      - name: flag_lok_id_lokalu_non_numeric
+        description: >
+          1 if the first 6 characters of lok_id_lokalu are not numeric.
+          A valid identifier must start with a 6-digit TERYT code
+          to allow joining with administrative geography.

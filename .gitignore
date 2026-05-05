@@ -1,0 +1,39 @@
+# sensitive 
+superset/.env
+
+# superset db
+superset/superset_home/
+
+# ve
+.venv/
+
+#database
+db/*.duckdb
+
+# dbt logs
+dbt/logs/
+
+# logs
+logs/
+
+# raw data
+data/*.parquet
+data/*.csv
+data/logs/
+
+# dbt
+dbt/target/
+dbt/.user.yml
+dbt/dbt_packages/
+dbt/real-estate-analytics/dbt_packages/
+dbt/real-estate-analytics/target/
+
+# Python
+__pycache__/
+*.pyc
+
+# Jupyter
+.ipynb_checkpoints/
+
+# OS
+.DS_Store

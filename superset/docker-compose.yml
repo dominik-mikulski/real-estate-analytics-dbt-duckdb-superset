@@ -1,0 +1,29 @@
+services:
+  superset:
+    build: .
+    ports:
+      - "8088:8088"
+    volumes:
+      - ./superset_home:/app/superset_home
+      - ./superset_config.py:/app/pythonpath/superset_config.py
+      - ../db:/db
+      - ../data:/data
+    environment:
+      - SUPERSET_CONFIG_PATH=/app/pythonpath/superset_config.py
+      - SUPERSET_SECRET_KEY=${SUPERSET_SECRET_KEY}
+      - MAPBOX_API_KEY=${MAPBOX_API_KEY}
+      - SUPERSET_LOAD_EXAMPLES=no
+      - PYTHONPATH=/app/pythonpath
+      - DATA_DIR=/data
+    command: |
+      /bin/sh -c '
+      superset db upgrade &&
+      superset fab create-admin \
+        --username admin \
+        --firstname admin \
+        --lastname admin \
+        --email admin@superset.com \
+        --password admin &&
+      superset init &&
+      superset run -h 0.0.0.0 -p 8088
+      '

@@ -1,0 +1,106 @@
+version: 2
+
+models:
+  - name: mart_building_transaction
+    description: >
+      Analytical dataset for BI and reporting (e.g. Superset).
+      Contains transaction-level data enriched with location attributes,
+      derived metrics and basic data quality indicators.
+
+    columns:
+
+      # =========================
+      # 🔹 IDENTIFIERS
+      # =========================
+      - name: gid
+        description: "Unique transaction identifier."
+
+      - name: tran_lokalny_id_iip
+        description: "Source system transaction identifier."
+
+      - name: bud_id_prefix
+        description: "6-digit building identifier prefix used for joins."
+
+      # =========================
+      # 🔹 TIME
+      # =========================
+      - name: dok_data
+        description: "Transaction date."
+
+      - name: month_date
+        description: "First day of transaction month (used for time aggregation)."
+
+      - name: year
+        description: "Transaction year."
+
+      - name: month
+        description: "Transaction month number."
+
+      # =========================
+      # 🔹 LOCATION
+      # =========================
+      - name: teryt
+        description: "Administrative unit code."
+
+      - name: woj_nazwa
+        description: "Voivodeship name."
+
+      - name: pow_nazwa
+        description: "County (powiat) name."
+
+      - name: gmi_nazwa
+        description: "Municipality (gmina) name."
+
+      # =========================
+      # 🔹 BUSINESS DIMENSIONS
+      # =========================
+      - name: tran_rodzaj_trans
+        description: "Transaction type (e.g. market, auction, public sale)."
+
+      - name: tran_rodzaj_rynku
+        description: "Market type (primary or secondary)."
+
+      - name: nier_rodzaj
+        description: "Property type (building, land, unit)."
+
+      - name: nier_prawo
+        description: "Ownership or legal right type."
+
+      - name: bud_rodzaj
+        description: "Building type classification."
+
+      # =========================
+      # 🔹 MEASURES
+      # =========================
+      - name: tran_cena_brutto
+        description: "Transaction gross price."
+
+      - name: bud_pow_uzyt
+        description: "Usable building area."
+
+      - name: nier_pow_gruntu
+        description: "Land area."
+
+      # =========================
+      # 🔹 DERIVED METRICS
+      # =========================
+      - name: price_per_m2
+        description: >
+          Price per square meter calculated as transaction price divided by usable area.
+          Null when area is missing or invalid.
+
+      # =========================
+      # 🔹 DATA QUALITY
+      # =========================
+      - name: is_valid_basic
+        description: >
+          Flag indicating whether transaction passes basic validation rules
+          (price > 0, valid date range, no extreme values).
+
+      - name: is_joinable
+        description: "1 if building identifier allows successful join to location dimension."
+
+    tests:
+      - accepted_values:
+          arguments:
+            values: [0, 1]
